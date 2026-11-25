@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import FeesPage from "@/components/fees/FeesPage";
+import FinancePage from "@/components/finance/FinancePage";
 
-export const metadata: Metadata = { title: "Hội phí" };
+export const metadata: Metadata = { title: "Theo dõi thu chi" };
 
 export default function Page() {
-  return <FeesPage />;
+  return <FinancePage />;
 }

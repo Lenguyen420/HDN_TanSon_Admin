@@ -19,6 +19,9 @@ export interface Contribution {
   eventId: string | null;
   images: string[];
   isPublished: boolean;
+  financeReceiptId?: string;
+  financeReceivedDate?: string;
+  financeRefundId?: string;
   notification?: { status: string; sentAt?: string; error?: string };
   audit?: Audit[];
 }
@@ -52,7 +55,13 @@ export type PartnerPayload = Pick<
 > & { sendNotification?: boolean };
 export type ContributionPayload = Omit<
   Contribution,
-  "id" | "partnerId" | "notification" | "audit"
+  | "id"
+  | "partnerId"
+  | "notification"
+  | "audit"
+  | "financeReceiptId"
+  | "financeReceivedDate"
+  | "financeRefundId"
 > & { sendNotification: boolean };
 export interface Summary {
   totalPartners: number;

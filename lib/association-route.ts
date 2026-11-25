@@ -28,6 +28,59 @@ export function resolveAssociationRoute(
   method: string,
   segments: string[],
 ): RouteResult {
+  if (segments[0] === "finance") {
+    if (segments.some((part) => !/^[a-zA-Z0-9_-]{1,100}$/.test(part)))
+      return { status: 404 };
+    const [, resource, id, action] = segments;
+    const length = segments.length;
+    const date = /^\d{4}-\d{2}-\d{2}$/;
+    let allowed: string;
+    if (
+      length === 2 &&
+      ["settings", "summary", "daily", "export", "pending-receipts"].includes(
+        resource,
+      )
+    )
+      allowed = "GET";
+    else if (length === 2 && resource === "transactions") allowed = "POST";
+    else if (length === 3 && resource === "settings" && id === "opening")
+      allowed = "POST";
+    else if (length === 3 && resource === "daily" && date.test(id))
+      allowed = "GET";
+    else if (
+      length === 4 &&
+      resource === "daily" &&
+      date.test(id) &&
+      action === "close"
+    )
+      allowed = "POST";
+    else if (length === 3 && resource === "transactions")
+      allowed = id === "preview" ? "POST" : "PATCH";
+    else if (
+      length === 4 &&
+      resource === "transactions" &&
+      id !== "preview" &&
+      ["void", "reverse", "audit"].includes(action)
+    )
+      allowed = action === "audit" ? "GET" : "POST";
+    else if (
+      length === 5 &&
+      resource === "transactions" &&
+      id !== "preview" &&
+      action === "attachments"
+    )
+      allowed = "GET";
+    else if (
+      length === 4 &&
+      resource === "sponsorships" &&
+      action === "receive"
+    )
+      allowed = "POST";
+    else return { status: 404 };
+    return method === allowed
+      ? { path: "/admin/" + segments.map(encodeURIComponent).join("/") }
+      : { status: 405 };
+  }
   if (segments[0] === "notification-feed") {
     if (segments.length !== 1) return { status: 404 };
     return method === "GET"

@@ -2,7 +2,6 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CircleStop, Eye, Pencil, Send } from "lucide-react";
-import AppShell from "@/components/layout/AppShell";
 import {
   membershipFeeApi as api,
   feeDate,
@@ -92,12 +91,12 @@ function FeesWorkspace() {
     }
   }
   return (
-    <AppShell activeHref="/admin/fees">
+    <>
       <div className={styles.page}>
         <div className={styles.heading}>
           <div>
             <span className={styles.eyebrow}>QUẢN LÝ HỘI VIÊN</span>
-            <h1>Theo dõi hội phí</h1>
+            <h2>Theo dõi hội phí</h2>
             <p>
               Quản lý đợt thu, đối soát chuyển khoản và tình trạng đóng phí.
             </p>
@@ -357,19 +356,13 @@ function FeesWorkspace() {
           />
         )}
       </div>
-    </AppShell>
+    </>
   );
 }
 
 export default function FeesPage() {
   return (
-    <Suspense
-      fallback={
-        <AppShell activeHref="/admin/fees">
-          <p>Đang tải hội phí…</p>
-        </AppShell>
-      }
-    >
+    <Suspense fallback={<p role="status">Đang tải hội phí…</p>}>
       <FeesWorkspace />
     </Suspense>
   );

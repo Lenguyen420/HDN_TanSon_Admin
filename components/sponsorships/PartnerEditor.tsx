@@ -30,6 +30,9 @@ export default function PartnerEditor({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [kind, setKind] = useState(contribution?.type || "money");
+  const received = Boolean(
+    contribution?.financeReceiptId && !contribution.financeRefundId,
+  );
   const [published, setPublished] = useState(
     mode === "partner"
       ? (partner?.isPublished ?? false)
@@ -73,11 +76,16 @@ export default function PartnerEditor({
         const payload: ContributionPayload = {
           title: text("title"),
           type: kind,
-          paymentMethod:
-            kind === "money"
+          paymentMethod: received
+            ? (contribution?.paymentMethod ?? null)
+            : kind === "money"
               ? (text("paymentMethod") as "cash" | "bank_transfer")
               : null,
-          amount: kind === "money" ? number("amount") : null,
+          amount: received
+            ? (contribution?.amount ?? null)
+            : kind === "money"
+              ? number("amount")
+              : null,
           itemName: kind === "in_kind" ? text("itemName") : "",
           quantity: kind === "in_kind" ? number("quantity") : null,
           estimatedValue: kind === "in_kind" ? number("estimatedValue") : null,
@@ -209,6 +217,7 @@ export default function PartnerEditor({
                   <span>Loại đóng góp</span>
                   <select
                     value={kind}
+                    disabled={received}
                     onChange={(e) => setKind(e.target.value as typeof kind)}
                   >
                     <option value="money">Bằng tiền</option>
@@ -221,6 +230,7 @@ export default function PartnerEditor({
                       <span>Hình thức *</span>
                       <select
                         name="paymentMethod"
+                        disabled={received}
                         defaultValue={
                           contribution?.paymentMethod || "bank_transfer"
                         }
@@ -233,6 +243,7 @@ export default function PartnerEditor({
                       <span>Số tiền VNĐ *</span>
                       <input
                         name="amount"
+                        disabled={received}
                         type="number"
                         min={0}
                         max={1000000000000}

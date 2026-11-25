@@ -2,6 +2,11 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
+import Link from "next/link";
+import { authApi } from "@/services/api/authApi";
+import { financeDateLabel, financeDayHref } from "@/lib/finance";
+import { useFinanceRequest } from "@/components/finance/financeUi";
+import SponsorshipReceiptDialog from "./SponsorshipReceiptDialog";
 import AppShell from "@/components/layout/AppShell";
 import { imageUrl } from "@/services/image-url";
 import {
@@ -44,6 +49,8 @@ function SponsorshipsWorkspace({
     partner?: Partner;
     contribution?: Contribution;
   }>();
+  const [receipt, setReceipt] = useState<Contribution & { amount: number }>();
+  const receiptUser = useFinanceRequest(authApi.getMe, Boolean(selectedId));
   const refresh = () => setRevision((n) => n + 1);
   useEffect(() => {
     const c = new AbortController();
@@ -321,11 +328,43 @@ function SponsorshipsWorkspace({
                             ? money(c.amount)
                             : `${c.itemName} · ${c.quantity}`}
                         </strong>
+                        {c.financeReceiptId && (
+                          <p>
+                            {c.financeRefundId
+                              ? "Đã hoàn tiền"
+                              : "Đã ghi sổ quỹ"}{" "}
+                            {c.financeReceivedDate && (
+                              <Link
+                                href={financeDayHref(c.financeReceivedDate)}
+                                prefetch={false}
+                              >
+                                {financeDateLabel(c.financeReceivedDate)}
+                              </Link>
+                            )}
+                          </p>
+                        )}
                         {c.type === "in_kind" && c.estimatedValue !== null && (
                           <p>Giá trị ước tính: {money(c.estimatedValue)}</p>
                         )}
                       </div>
                       <div className={styles.actions}>
+                        {receiptUser.data?.role === "SUPER_ADMIN" &&
+                          c.type === "money" &&
+                          c.amount !== null &&
+                          c.amount > 0 &&
+                          c.paymentMethod &&
+                          !c.financeReceiptId && (
+                            <button
+                              type="button"
+                              className="button button-primary"
+                              disabled={busy}
+                              onClick={() =>
+                                setReceipt({ ...c, amount: c.amount ?? 0 })
+                              }
+                            >
+                              Xác nhận thực nhận
+                            </button>
+                          )}
                         <button
                           className="button button-secondary"
                           disabled={busy}
@@ -354,7 +393,15 @@ function SponsorshipsWorkspace({
                         </button>
                         <button
                           className="button button-secondary"
-                          disabled={busy}
+                          disabled={
+                            busy ||
+                            Boolean(c.financeReceiptId && !c.financeRefundId)
+                          }
+                          title={
+                            c.financeReceiptId && !c.financeRefundId
+                              ? "Cần hoàn tiền trên sổ quỹ trước khi xóa"
+                              : undefined
+                          }
                           onClick={() =>
                             void act(
                               () => api.removeContribution(c.id),
@@ -590,6 +637,17 @@ function SponsorshipsWorkspace({
               </button>
             </div>
           </section>
+        )}
+        {receipt && (
+          <SponsorshipReceiptDialog
+            contribution={receipt}
+            onClose={() => setReceipt(undefined)}
+            onConflict={refresh}
+            onSaved={() => {
+              setReceipt(undefined);
+              refresh();
+            }}
+          />
         )}
         {editor && (
           <PartnerEditor

@@ -73,7 +73,7 @@ export default function DashboardPage() {
           : "Đang tải số liệu…",
       icon: Wallet,
       tone: "green",
-      href: "/admin/fees",
+      href: "/admin/fees?tab=membership",
     },
     {
       label: "Sự kiện sắp tới",
@@ -403,7 +403,11 @@ export default function DashboardPage() {
                   />
                 </div>
               )}
-              <Link className="text-link" href="/admin/fees" prefetch={false}>
+              <Link
+                className="text-link"
+                href="/admin/fees?tab=membership"
+                prefetch={false}
+              >
                 Xem chi tiết khoản thu <ArrowRight size={14} />
               </Link>
             </section>

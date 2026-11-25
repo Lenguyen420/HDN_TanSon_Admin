@@ -33,7 +33,9 @@ async function handle(request: NextRequest, context: Context) {
 
   try {
     if (
-      (["members", "registrations"].includes(path[0]) && path[2] === "business-license") || (path[0] === "membership-fee-payments" && path[2] === "proof")
+      (["members", "registrations"].includes(path[0]) &&
+        path[2] === "business-license") ||
+      (path[0] === "membership-fee-payments" && path[2] === "proof")
     ) {
       const response = await backendRequest(route.path, {
         headers: { Authorization: "Bearer " + token },
@@ -122,14 +124,45 @@ async function handle(request: NextRequest, context: Context) {
         }),
       );
     }
+    const finance = path[0] === "finance";
+    const idempotency = finance ? request.headers.get("idempotency-key") : null;
     const response = await backendRequest(route.path + request.nextUrl.search, {
       method: request.method,
       headers: {
         Authorization: "Bearer " + token,
         "Content-Type": "application/json",
+        ...(idempotency ? { "Idempotency-Key": idempotency } : {}),
       },
       body: request.method === "GET" ? undefined : await request.text(),
     });
+    if (
+      finance &&
+      response.ok &&
+      (path[1] === "export" || path[3] === "attachments")
+    ) {
+      const type = response.headers.get("content-type") ?? "";
+      const xlsx =
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      const valid =
+        path[1] === "export"
+          ? type === xlsx
+          : type === "application/pdf" || /^image\/(jpeg|png|webp)$/.test(type);
+      if (!valid)
+        return json({ message: "Định dạng tệp thu chi không hợp lệ." }, 502);
+      const disposition = response.headers.get("content-disposition");
+      return new Response(response.body, {
+        status: response.status,
+        headers: {
+          "Content-Type": type,
+          "Content-Disposition": disposition?.startsWith("attachment;")
+            ? disposition
+            : "attachment",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "sandbox",
+        },
+      });
+    }
     if (response.status === 204) return new Response(null, { status: 204 });
     return await passResponse(response);
   } catch (error) {
@@ -137,4 +170,10 @@ async function handle(request: NextRequest, context: Context) {
   }
 }
 
-export { handle as GET, handle as POST, handle as PUT, handle as PATCH, handle as DELETE };
+export {
+  handle as GET,
+  handle as POST,
+  handle as PUT,
+  handle as PATCH,
+  handle as DELETE,
+};

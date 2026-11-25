@@ -15,8 +15,10 @@ export const authApi = {
     rememberAdminAuth(response.data.data);
     return response.data.data;
   },
-  getMe: async () => {
-    const response = await axiosInstance.get<{ data: AdminUser }>("/auth/me");
+  getMe: async (signal?: AbortSignal) => {
+    const response = await axiosInstance.get<{ data: AdminUser }>("/auth/me", {
+      signal,
+    });
     return response.data.data;
   },
   refresh: refreshAdminSession,

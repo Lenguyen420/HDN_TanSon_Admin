@@ -159,6 +159,41 @@ test(
         });
         return res.end(licenseBytes);
       }
+      if (req.url.startsWith("/api/v1/admin/finance/export?")) {
+        assert.equal(req.headers.authorization, "Bearer test-access");
+        if (req.url.includes("2025-01-01")) {
+          res.writeHead(422, { "Content-Type": "application/json" });
+          return res.end(
+            JSON.stringify({
+              statusCode: 422,
+              code: "FINANCE_RANGE_TOO_LONG",
+              message: "Khoảng ngày tối đa 366 ngày.",
+            }),
+          );
+        }
+        res.writeHead(200, {
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "Content-Disposition": 'attachment; filename="thu-chi.xlsx"',
+        });
+        return res.end(fileBytes);
+      }
+      if (
+        req.url ===
+        "/api/v1/admin/finance/transactions/test-entry/attachments/" + fileId
+      ) {
+        assert.equal(req.headers.authorization, "Bearer test-access");
+        res.writeHead(200, {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": "attachment; filename*=UTF-8''chung-tu.pdf",
+        });
+        return res.end(fileBytes);
+      }
+      if (
+        req.url === "/api/v1/admin/finance/transactions" &&
+        req.method === "POST"
+      )
+        assert.equal(req.headers["idempotency-key"], "finance-retry-1");
       const text = bytes.toString();
       received.push({
         path: req.url,
@@ -553,6 +588,79 @@ test(
       assert.equal(license.headers.get("cache-control"), "private, no-store");
       assert.equal(license.headers.get("content-type"), "image/png");
       assert.deepEqual(Buffer.from(await license.arrayBuffer()), licenseBytes);
+
+      const ledger = "/api/association/finance";
+      const filters =
+        "?from=2026-10-01&to=2026-10-10&type=EXPENSE&includeEmpty=true&page=2";
+      assert.equal((await call(ledger + "/daily" + filters)).status, 200);
+      assert.equal(
+        received.at(-1).path,
+        "/api/v1/admin/finance/daily" + filters,
+      );
+      assert.equal(received.at(-1).auth, "Bearer test-access");
+      const entry = {
+        businessDate: "2026-10-03",
+        type: "EXPENSE",
+        amount: 250000,
+      };
+      assert.equal(
+        (
+          await call(ledger + "/transactions", "POST", entry, {
+            "Idempotency-Key": "finance-retry-1",
+          })
+        ).status,
+        200,
+      );
+      assert.deepEqual(received.at(-1).body, entry);
+      const snapshot = received.length;
+      assert.equal(
+        (
+          await call(ledger + "/transactions", "POST", entry, {
+            Origin: "https://untrusted.example",
+          })
+        ).status,
+        403,
+      );
+      assert.equal(
+        (await call(ledger + "/transactions/test-entry/audit", "POST", {}))
+          .status,
+        405,
+      );
+      assert.equal(received.length, snapshot);
+      assert.equal(
+        (await fetch(base + ledger + "/export?from=2026-10-01")).status,
+        401,
+      );
+      const excel = await call(
+        ledger + "/export?from=2026-10-01&to=2026-10-10",
+      );
+      assert.equal(excel.status, 200);
+      assert.equal(
+        excel.headers.get("content-disposition"),
+        'attachment; filename="thu-chi.xlsx"',
+      );
+      assert.equal(excel.headers.get("cache-control"), "private, no-store");
+      assert.deepEqual(Buffer.from(await excel.arrayBuffer()), fileBytes);
+      const financeAttachment = await call(
+        ledger + "/transactions/test-entry/attachments/" + fileId,
+      );
+      assert.equal(
+        financeAttachment.headers.get("content-type"),
+        "application/pdf",
+      );
+      assert.deepEqual(
+        Buffer.from(await financeAttachment.arrayBuffer()),
+        fileBytes,
+      );
+      const rejectedExport = await call(
+        ledger + "/export?from=2025-01-01&to=2026-10-10",
+      );
+      assert.equal(rejectedExport.status, 422);
+      assert.equal(
+        (await rejectedExport.json()).code,
+        "FINANCE_RANGE_TOO_LONG",
+      );
+
       const slowSave = await call("/api/association/settings", "PUT", {
         name: "Test Hội",
         slogan: "Test",

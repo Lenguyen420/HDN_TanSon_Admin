@@ -21,11 +21,19 @@ const sessionEndpoints = new Set([
   "/auth/logout",
 ]);
 
-function normalizeError(error: unknown): ApiError {
+async function normalizeError(error: unknown): Promise<ApiError> {
   if (error instanceof ApiError) return error;
   if (!axios.isAxiosError(error))
     return new ApiError(0, "Không thể thực hiện yêu cầu.");
-  const message = error.response?.data?.message;
+  let data = error.response?.data;
+  if (typeof Blob !== "undefined" && data instanceof Blob) {
+    try {
+      data = JSON.parse(await data.text());
+    } catch {
+      data = undefined;
+    }
+  }
+  const message = data?.message;
   return new ApiError(
     error.response?.status ?? 0,
     Array.isArray(message)
@@ -38,6 +46,7 @@ function normalizeError(error: unknown): ApiError {
             ? "Không thể thực hiện yêu cầu."
             : "Không kết nối được máy chủ. Vui lòng thử lại.",
     Number(error.response?.headers["retry-after"]) || undefined,
+    typeof data?.code === "string" ? data.code : undefined,
   );
 }
 
@@ -80,7 +89,7 @@ axiosInstance.interceptors.response.use(
           try {
             await refreshAdminSession();
           } catch (refreshError) {
-            const normalized = normalizeError(refreshError);
+            const normalized = await normalizeError(refreshError);
             if (normalized.statusCode === 401) expireSession();
             throw normalized;
           }
@@ -88,7 +97,7 @@ axiosInstance.interceptors.response.use(
         }
       }
     }
-    throw normalizeError(error);
+    throw await normalizeError(error);
   },
 );
 
