@@ -1,5 +1,5 @@
 "use client";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CircleStop, Eye, Pencil, Send } from "lucide-react";
 import {
@@ -13,7 +13,10 @@ import CampaignEditor from "./CampaignEditor";
 import CampaignDues from "./CampaignDues";
 import styles from "./fees.module.css";
 function FeesWorkspace() {
-  const campaignId = useSearchParams().get("campaignId");
+  const router = useRouter();
+  const query = useSearchParams();
+  const campaignId = query.get("campaignId");
+  const createRequested = !campaignId && query.get("create") === "campaign";
   const [rows, setRows] = useState<FeeCampaign[]>([]),
     [total, setTotal] = useState(0),
     [page, setPage] = useState(1);
@@ -348,10 +351,14 @@ function FeesWorkspace() {
             </div>
           </section>
         )}
-        {editor && (
+        {(editor || createRequested) && (
           <CampaignEditor
-            campaign={editor.campaign}
-            onClose={() => setEditor(undefined)}
+            campaign={editor?.campaign}
+            onClose={() => {
+              setEditor(undefined);
+              if (createRequested)
+                router.replace("/admin/fees?tab=membership", { scroll: false });
+            }}
             onSaved={refresh}
           />
         )}

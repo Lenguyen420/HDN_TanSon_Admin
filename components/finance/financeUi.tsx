@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   useEffect,
   useId,
@@ -17,12 +18,7 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import {
-  downloadName,
-  financeDateLabel,
-  vnd,
-  type FinanceType,
-} from "@/lib/finance";
+import { downloadName, financeDateLabel, vnd } from "@/lib/finance";
 import type { Balances, PageInfo } from "@/services/api/financeApi";
 import styles from "./finance.module.css";
 
@@ -337,30 +333,29 @@ export function FinanceDialog({
 }
 
 export function NewEntryButtons({
-  onCreate,
-  disabled,
+  onCreateExpense,
+  expenseDisabled,
   compact,
 }: {
-  onCreate: (type: FinanceType) => void;
-  disabled?: boolean;
+  onCreateExpense: () => void;
+  expenseDisabled?: boolean;
   compact?: boolean;
 }) {
   return (
     <>
-      <button
-        type="button"
-        className={compact ? styles.textButton : "button button-primary"}
-        disabled={disabled}
-        onClick={() => onCreate("INCOME")}
+      <Link
+        href="/admin/fees?tab=membership&create=campaign"
+        className={compact ? styles.textLink : "button button-primary"}
+        prefetch={false}
       >
         {!compact && <ArrowDownLeft size={16} aria-hidden="true" />} Lập phiếu
         thu
-      </button>
+      </Link>
       <button
         type="button"
         className={compact ? styles.textButton : "button button-secondary"}
-        disabled={disabled}
-        onClick={() => onCreate("EXPENSE")}
+        disabled={expenseDisabled}
+        onClick={onCreateExpense}
       >
         {!compact && <ArrowUpRight size={16} aria-hidden="true" />} Lập phiếu
         chi

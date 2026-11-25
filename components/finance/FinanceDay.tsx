@@ -25,7 +25,6 @@ import {
   financeTypes,
   transactionActions,
   vnd,
-  type FinanceType,
 } from "@/lib/finance";
 import type { FinanceAction } from "./FinanceActionDialog";
 import {
@@ -47,7 +46,7 @@ type DayProps = {
   canManage: boolean;
   hasOpenDate: boolean;
   onRefresh: () => void;
-  onCreate: (date: string, type: FinanceType) => void;
+  onCreateExpense: (date: string) => void;
   onEdit: (entry: Transaction) => void;
   onAction: (action: FinanceAction) => void;
 };
@@ -57,7 +56,7 @@ export default function FinanceDay({
   canManage,
   hasOpenDate,
   onRefresh,
-  onCreate,
+  onCreateExpense,
   onEdit,
   onAction,
 }: DayProps) {
@@ -129,19 +128,20 @@ export default function FinanceDay({
           >
             <RefreshCw size={16} aria-hidden="true" /> Làm mới
           </button>
-          {day && !closed && (
-            <>
-              {canManage && (
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  onClick={() => onAction({ kind: "close", date })}
-                >
-                  <LockKeyhole size={16} aria-hidden="true" /> Chốt ngày
-                </button>
-              )}
-              <NewEntryButtons onCreate={(type) => onCreate(date, type)} />
-            </>
+          {day && !closed && canManage && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => onAction({ kind: "close", date })}
+            >
+              <LockKeyhole size={16} aria-hidden="true" /> Chốt ngày
+            </button>
+          )}
+          {day && (
+            <NewEntryButtons
+              onCreateExpense={() => onCreateExpense(date)}
+              expenseDisabled={closed}
+            />
           )}
         </div>
       </div>

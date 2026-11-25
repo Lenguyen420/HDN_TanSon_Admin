@@ -5,12 +5,10 @@ import {
   financeCategories,
   financeDateLabel,
   financeMethods,
-  financeTypes,
   integerVnd,
   isBusinessDate,
   requestFor,
   vnd,
-  type FinanceType,
 } from "@/lib/finance";
 import {
   financeApi,
@@ -38,7 +36,6 @@ const readFile = (file: File) =>
 export default function FinanceEntryDialog({
   entry,
   date,
-  initialType,
   bounds,
   onClose,
   onSaved,
@@ -46,16 +43,13 @@ export default function FinanceEntryDialog({
 }: {
   entry?: Transaction;
   date: string;
-  initialType?: FinanceType;
   bounds: DateBounds;
   onClose: () => void;
   onSaved: (saved: Transaction) => void;
   onConflict: () => void;
 }) {
   const [businessDate, setBusinessDate] = useState(entry?.businessDate ?? date);
-  const [type, setType] = useState<FinanceType>(
-    entry?.type ?? initialType ?? "INCOME",
-  );
+  const type = entry?.type ?? "EXPENSE";
   const [amountText, setAmountText] = useState(String(entry?.amount ?? ""));
   const [retained, setRetained] = useState(
     () => entry?.attachments.map((file) => file.id) ?? [],
@@ -193,20 +187,6 @@ export default function FinanceEntryDialog({
     >
       <fieldset disabled={busy || conflicted} className={styles.fieldset}>
         <div className="form-grid">
-          <label className="form-field">
-            <span>Loại giao dịch</span>
-            <select
-              name="type"
-              value={type}
-              onChange={(event) => setType(event.target.value as FinanceType)}
-            >
-              {Object.entries(financeTypes).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
           <label className="form-field">
             <span>Ngày phát sinh</span>
             <input

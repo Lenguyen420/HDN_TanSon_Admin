@@ -62,7 +62,6 @@ export default function FinanceHistory({
   const [validation, setValidation] = useState("");
   const [editor, setEditor] = useState<{
     date: string;
-    type?: FinanceType;
     entry?: Transaction;
   }>();
   const [action, setAction] = useState<FinanceAction>();
@@ -165,7 +164,7 @@ export default function FinanceHistory({
           canManage={canManage}
           hasOpenDate={bounds.available}
           onRefresh={refresh}
-          onCreate={(date, type) => setEditor({ date, type })}
+          onCreateExpense={(date) => setEditor({ date })}
           onEdit={(entry) => setEditor({ date: entry.businessDate, entry })}
           onAction={setAction}
         />
@@ -197,8 +196,8 @@ export default function FinanceHistory({
                   {exporting ? "Đang xuất…" : "Xuất Excel"}
                 </button>
                 <NewEntryButtons
-                  onCreate={(type) => setEditor({ date: today, type })}
-                  disabled={!bounds.available}
+                  onCreateExpense={() => setEditor({ date: today })}
+                  expenseDisabled={!bounds.available}
                 />
               </div>
             </div>
@@ -347,11 +346,8 @@ export default function FinanceHistory({
                                 <>
                                   <NewEntryButtons
                                     compact
-                                    onCreate={(type) =>
-                                      setEditor({
-                                        date: day.businessDate,
-                                        type,
-                                      })
+                                    onCreateExpense={() =>
+                                      setEditor({ date: day.businessDate })
                                     }
                                   />
                                   {canManage && (
@@ -398,7 +394,6 @@ export default function FinanceHistory({
         <FinanceEntryDialog
           date={editor.date}
           entry={editor.entry}
-          initialType={editor.type}
           bounds={bounds}
           onClose={() => setEditor(undefined)}
           onConflict={refresh}
