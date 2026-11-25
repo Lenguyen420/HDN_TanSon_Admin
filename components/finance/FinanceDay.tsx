@@ -7,7 +7,6 @@ import {
   Download,
   History,
   LockKeyhole,
-  Plus,
   RefreshCw,
 } from "lucide-react";
 import { ApiError } from "@/services/api/apiError";
@@ -26,6 +25,7 @@ import {
   financeTypes,
   transactionActions,
   vnd,
+  type FinanceType,
 } from "@/lib/finance";
 import type { FinanceAction } from "./FinanceActionDialog";
 import {
@@ -33,6 +33,7 @@ import {
   CloseBadge,
   errorText,
   FinanceDialog,
+  NewEntryButtons,
   Notice,
   Pagination,
   saveDownload,
@@ -46,7 +47,7 @@ type DayProps = {
   canManage: boolean;
   hasOpenDate: boolean;
   onRefresh: () => void;
-  onCreate: (date: string) => void;
+  onCreate: (date: string, type: FinanceType) => void;
   onEdit: (entry: Transaction) => void;
   onAction: (action: FinanceAction) => void;
 };
@@ -139,13 +140,7 @@ export default function FinanceDay({
                   <LockKeyhole size={16} aria-hidden="true" /> Chốt ngày
                 </button>
               )}
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => onCreate(date)}
-              >
-                <Plus size={16} aria-hidden="true" /> Thêm phiếu
-              </button>
+              <NewEntryButtons onCreate={(type) => onCreate(date, type)} />
             </>
           )}
         </div>

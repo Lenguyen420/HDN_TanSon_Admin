@@ -38,6 +38,7 @@ const readFile = (file: File) =>
 export default function FinanceEntryDialog({
   entry,
   date,
+  initialType,
   bounds,
   onClose,
   onSaved,
@@ -45,13 +46,16 @@ export default function FinanceEntryDialog({
 }: {
   entry?: Transaction;
   date: string;
+  initialType?: FinanceType;
   bounds: DateBounds;
   onClose: () => void;
   onSaved: (saved: Transaction) => void;
   onConflict: () => void;
 }) {
   const [businessDate, setBusinessDate] = useState(entry?.businessDate ?? date);
-  const [type, setType] = useState<FinanceType>(entry?.type ?? "INCOME");
+  const [type, setType] = useState<FinanceType>(
+    entry?.type ?? initialType ?? "INCOME",
+  );
   const [amountText, setAmountText] = useState(String(entry?.amount ?? ""));
   const [retained, setRetained] = useState(
     () => entry?.attachments.map((file) => file.id) ?? [],
@@ -176,7 +180,7 @@ export default function FinanceEntryDialog({
   }
   return (
     <FinanceDialog
-      title={entry ? "Sửa phiếu thu chi" : "Tạo phiếu thu chi"}
+      title={`${entry ? "Sửa" : "Lập"} phiếu ${type === "INCOME" ? "thu" : "chi"}`}
       onClose={onClose}
       onSubmit={submit}
       busy={busy}
@@ -247,6 +251,11 @@ export default function FinanceEntryDialog({
               required
               maxLength={1000}
               rows={3}
+              placeholder={
+                type === "EXPENSE"
+                  ? "Ví dụ: Chi mua hoa tặng đơn vị A"
+                  : "Ví dụ: Thu đóng góp hoạt động Hội"
+              }
               defaultValue={entry?.content}
             />
           </label>
@@ -265,10 +274,15 @@ export default function FinanceEntryDialog({
           </label>
           <label className="form-field">
             <span>
-              {type === "INCOME" ? "Người nộp tiền" : "Người nhận tiền"}
+              {type === "INCOME"
+                ? "Người hoặc đơn vị nộp tiền"
+                : "Người hoặc đơn vị nhận tiền"}
             </span>
             <input
               name="counterparty"
+              placeholder={
+                type === "EXPENSE" ? "Tên người hoặc đơn vị" : undefined
+              }
               maxLength={250}
               defaultValue={entry?.counterparty}
             />

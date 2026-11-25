@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type FormEvent } from "react";
-import { Download, Eye, LockKeyhole, Plus, RefreshCw } from "lucide-react";
+import { Download, Eye, LockKeyhole, RefreshCw } from "lucide-react";
 import {
   financeDateLabel,
   financeDayHref,
@@ -29,6 +29,7 @@ import {
   DateFields,
   DatePeriod,
   errorText,
+  NewEntryButtons,
   Notice,
   Pagination,
   saveDownload,
@@ -59,7 +60,11 @@ export default function FinanceHistory({
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [validation, setValidation] = useState("");
-  const [editor, setEditor] = useState<{ date: string; entry?: Transaction }>();
+  const [editor, setEditor] = useState<{
+    date: string;
+    type?: FinanceType;
+    entry?: Transaction;
+  }>();
   const [action, setAction] = useState<FinanceAction>();
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
@@ -160,7 +165,7 @@ export default function FinanceHistory({
           canManage={canManage}
           hasOpenDate={bounds.available}
           onRefresh={refresh}
-          onCreate={(date) => setEditor({ date })}
+          onCreate={(date, type) => setEditor({ date, type })}
           onEdit={(entry) => setEditor({ date: entry.businessDate, entry })}
           onAction={setAction}
         />
@@ -170,7 +175,7 @@ export default function FinanceHistory({
             <div className={styles.sectionHeading}>
               <div>
                 <h2>Lịch sử thu chi</h2>
-                <p>Tra cứu số dư và phiếu thu chi theo ngày.</p>
+                <p>Số dư cuối ngày tự chuyển thành số dư đầu ngày tiếp theo.</p>
               </div>
               <div className={styles.actions}>
                 <button
@@ -191,14 +196,10 @@ export default function FinanceHistory({
                   <Download size={16} aria-hidden="true" />{" "}
                   {exporting ? "Đang xuất…" : "Xuất Excel"}
                 </button>
-                <button
-                  className="button button-primary"
-                  type="button"
-                  onClick={() => setEditor({ date: today })}
+                <NewEntryButtons
+                  onCreate={(type) => setEditor({ date: today, type })}
                   disabled={!bounds.available}
-                >
-                  <Plus size={16} aria-hidden="true" /> Tạo phiếu thu chi
-                </button>
+                />
               </div>
             </div>
             {!bounds.available && (
@@ -344,15 +345,15 @@ export default function FinanceHistory({
                               </Link>
                               {day.status === "OPEN" && (
                                 <>
-                                  <button
-                                    className={styles.textButton}
-                                    type="button"
-                                    onClick={() =>
-                                      setEditor({ date: day.businessDate })
+                                  <NewEntryButtons
+                                    compact
+                                    onCreate={(type) =>
+                                      setEditor({
+                                        date: day.businessDate,
+                                        type,
+                                      })
                                     }
-                                  >
-                                    Thêm phiếu
-                                  </button>
+                                  />
                                   {canManage && (
                                     <button
                                       className={styles.textButton}
@@ -397,11 +398,17 @@ export default function FinanceHistory({
         <FinanceEntryDialog
           date={editor.date}
           entry={editor.entry}
+          initialType={editor.type}
           bounds={bounds}
           onClose={() => setEditor(undefined)}
           onConflict={refresh}
           onSaved={(entry) =>
-            mutationSaved(entry.businessDate, "Đã lưu phiếu thu chi.")
+            mutationSaved(
+              entry.businessDate,
+              entry.type === "EXPENSE"
+                ? "Đã lưu phiếu chi."
+                : "Đã lưu phiếu thu.",
+            )
           }
         />
       )}

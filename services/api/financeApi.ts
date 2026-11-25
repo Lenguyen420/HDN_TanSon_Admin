@@ -11,10 +11,16 @@ import type {
 type Envelope<T> = { data: T };
 export type PageInfo = { page: number; limit: number; total: number };
 export type Page<T> = Envelope<T[]> & { pagination: PageInfo };
+export type OpeningProposal = {
+  openingDate: string;
+  openingBalance: number;
+  feePaymentCount: number;
+};
 export type FinanceSettings = {
   initialized: boolean;
   openingDate: string | null;
   openingBalance: number | null;
+  openingProposal?: OpeningProposal;
   closedThrough: string | null;
   createdBy?: string;
   createdAt?: string;
@@ -141,8 +147,11 @@ async function download(path: string, params?: object) {
 }
 export const financeApi = {
   settings: (signal?: AbortSignal) => get<FinanceSettings>("/settings", signal),
-  open: (openingDate: string, openingBalance: number) =>
-    post<FinanceSettings>("/settings/opening", { openingDate, openingBalance }),
+  open: ({ openingDate, openingBalance }: OpeningProposal) =>
+    post<FinanceSettings>("/settings/opening", {
+      expectedOpeningDate: openingDate,
+      expectedOpeningBalance: openingBalance,
+    }),
   summary: (range: DateRange, signal?: AbortSignal) =>
     get<FinanceSummary>("/summary", signal, range),
   daily: async (

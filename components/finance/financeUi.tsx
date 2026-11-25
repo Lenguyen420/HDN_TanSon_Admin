@@ -17,7 +17,12 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { downloadName, financeDateLabel, vnd } from "@/lib/finance";
+import {
+  downloadName,
+  financeDateLabel,
+  vnd,
+  type FinanceType,
+} from "@/lib/finance";
 import type { Balances, PageInfo } from "@/services/api/financeApi";
 import styles from "./finance.module.css";
 
@@ -328,6 +333,39 @@ export function FinanceDialog({
     >
       {onSubmit ? <form onSubmit={onSubmit}>{content}</form> : content}
     </dialog>
+  );
+}
+
+export function NewEntryButtons({
+  onCreate,
+  disabled,
+  compact,
+}: {
+  onCreate: (type: FinanceType) => void;
+  disabled?: boolean;
+  compact?: boolean;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        className={compact ? styles.textButton : "button button-primary"}
+        disabled={disabled}
+        onClick={() => onCreate("INCOME")}
+      >
+        {!compact && <ArrowDownLeft size={16} aria-hidden="true" />} Lập phiếu
+        thu
+      </button>
+      <button
+        type="button"
+        className={compact ? styles.textButton : "button button-secondary"}
+        disabled={disabled}
+        onClick={() => onCreate("EXPENSE")}
+      >
+        {!compact && <ArrowUpRight size={16} aria-hidden="true" />} Lập phiếu
+        chi
+      </button>
+    </>
   );
 }
 

@@ -13,8 +13,18 @@ import {
 import AppShell from "@/components/layout/AppShell";
 import FeesPage from "@/components/fees/FeesPage";
 import { authApi } from "@/services/api/authApi";
-import { financeApi, type FinanceSettings } from "@/services/api/financeApi";
-import { businessToday, integerVnd, isBusinessDate } from "@/lib/finance";
+import {
+  financeApi,
+  type FinanceSettings,
+  type OpeningProposal,
+} from "@/services/api/financeApi";
+import { ApiError } from "@/services/api/apiError";
+import {
+  businessToday,
+  financeDateLabel,
+  isBusinessDate,
+  vnd,
+} from "@/lib/finance";
 import FinanceOverview from "./FinanceOverview";
 import FinanceHistory from "./FinanceHistory";
 import {
@@ -108,19 +118,27 @@ function Ledger({ tab, date }: { tab: "overview" | "history"; date?: string }) {
         <h2>Sổ quỹ chưa được thiết lập</h2>
         <p>
           {canManage
-            ? "Đối chiếu tiền mặt và ngân hàng, sau đó nhập số dư và ngày mở sổ."
+            ? "Sổ quỹ sẽ lấy số tiền hội phí đã thực nhận làm số dư mở sổ."
             : user.loading
               ? "Đang kiểm tra quyền quản trị…"
-              : "Liên hệ quản trị viên cấp cao để thiết lập ngày mở sổ và số dư ban đầu."}
+              : "Liên hệ quản trị viên cấp cao để xác nhận mở sổ từ số tiền đã thu."}
         </p>
         {user.error && <Notice error={user.error} retry={user.reload} />}
-        {canManage && (
+        {settings.openingProposal && (
+          <p>
+            Số đã thu đến hiện tại:{" "}
+            <strong>{vnd(settings.openingProposal.openingBalance)}</strong> từ{" "}
+            {settings.openingProposal.feePaymentCount.toLocaleString("vi-VN")}{" "}
+            khoản hội phí đã xác nhận.
+          </p>
+        )}
+        {canManage && settings.openingProposal && (
           <button
             type="button"
             className="button button-primary"
             onClick={() => setOpening(true)}
           >
-            Thiết lập số dư đầu kỳ
+            Mở sổ từ số tiền đã thu
           </button>
         )}
         <button
@@ -130,10 +148,17 @@ function Ledger({ tab, date }: { tab: "overview" | "history"; date?: string }) {
         >
           Làm mới
         </button>
-        {opening && (
+        {!settings.openingProposal && (
+          <Notice error="Backend chưa trả số tiền thực nhận để mở sổ. Hãy kiểm tra phiên bản Backend." />
+        )}
+        {opening && settings.openingProposal && (
           <OpeningDialog
-            today={today}
+            proposal={settings.openingProposal}
             onClose={() => setOpening(false)}
+            onRefresh={() => {
+              setOpening(false);
+              config.reload();
+            }}
             onSaved={(value) => {
               setOpened(value);
               setOpening(false);
@@ -160,42 +185,36 @@ function Ledger({ tab, date }: { tab: "overview" | "history"; date?: string }) {
 }
 
 function OpeningDialog({
-  today,
+  proposal,
   onClose,
+  onRefresh,
   onSaved,
 }: {
-  today: string;
+  proposal: OpeningProposal;
   onClose: () => void;
+  onRefresh: () => void;
   onSaved: (settings: FinanceSettings) => void;
 }) {
   const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [stale, setStale] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving.current) return;
-    const form = new FormData(event.currentTarget);
-    const date = String(form.get("openingDate") ?? "");
-    const balance = integerVnd(
-      String(form.get("openingBalance") ?? ""),
-      0,
-      999_999_999_999_999,
-    );
-    if (
-      !isBusinessDate(date) ||
-      date < "1900-01-01" ||
-      date > today ||
-      balance === null
-    ) {
-      setError("Chọn ngày mở sổ hợp lệ và nhập số dư VND nguyên từ 0 trở lên.");
-      return;
-    }
+    if (saving.current || stale) return;
     saving.current = true;
     setBusy(true);
     setError("");
     try {
-      onSaved(await financeApi.open(date, balance));
+      onSaved(await financeApi.open(proposal));
     } catch (failure) {
+      if (
+        failure instanceof ApiError &&
+        ["FINANCE_OPENING_CHANGED", "FINANCE_ALREADY_INITIALIZED"].includes(
+          failure.code ?? "",
+        )
+      )
+        setStale(true);
       setError(errorText(failure));
     } finally {
       saving.current = false;
@@ -204,41 +223,37 @@ function OpeningDialog({
   }
   return (
     <FinanceDialog
-      title="Thiết lập số dư đầu kỳ"
+      title="Mở sổ từ số tiền đã thu"
       onClose={onClose}
       onSubmit={submit}
       busy={busy}
+      disabled={stale}
       confirm="Mở sổ quỹ"
     >
-      <fieldset disabled={busy} className={styles.fieldset}>
-        <p>
-          Số dư ban đầu được thiết lập một lần. Hãy nhập tổng tiền mặt và ngân
-          hàng ngay trước ngày mở sổ.
-        </p>
-        <div className="form-grid">
-          <label className="form-field">
-            <span>Ngày mở sổ</span>
-            <input
-              type="date"
-              name="openingDate"
-              min="1900-01-01"
-              max={today}
-              defaultValue={today}
-              required
-            />
-          </label>
-          <label className="form-field">
-            <span>Số dư ban đầu (VND)</span>
-            <input
-              name="openingBalance"
-              inputMode="numeric"
-              pattern="[0-9]+"
-              maxLength={15}
-              required
-            />
-          </label>
-        </div>
-      </fieldset>
+      <dl className={styles.snapshot}>
+        <dt>Ngày mở sổ</dt>
+        <dd>{financeDateLabel(proposal.openingDate)}</dd>
+        <dt>Số dư mở sổ</dt>
+        <dd>
+          <strong>{vnd(proposal.openingBalance)}</strong>
+        </dd>
+        <dt>Khoản hội phí đã xác nhận</dt>
+        <dd>{proposal.feePaymentCount.toLocaleString("vi-VN")}</dd>
+      </dl>
+      <p>
+        Đối chiếu với tiền thực tế trước khi mở sổ. Nếu có khoản chi cũ chưa
+        được ghi nhận hoặc khoản thu ngoài hội phí, hãy lập phiếu tương ứng sau
+        khi mở sổ.
+      </p>
+      {stale && (
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={onRefresh}
+        >
+          Tải lại số đã thu
+        </button>
+      )}
       {error && (
         <p className="error-message" role="alert">
           {error}
