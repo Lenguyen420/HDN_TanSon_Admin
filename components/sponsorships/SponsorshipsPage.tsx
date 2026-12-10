@@ -11,6 +11,7 @@ import AppShell from "@/components/layout/AppShell";
 import { imageUrl } from "@/services/image-url";
 import {
   partnerApi as api,
+  getPartnerTiers,
   partnerTierLabels,
   money,
   type Partner,
@@ -22,7 +23,7 @@ import PartnerEditor from "./PartnerEditor";
 import styles from "./partners.module.css";
 
 function TierBadges({ partner }: { partner: Partner }) {
-  const tiers = partner.tiers ?? (partner.tier ? [partner.tier] : []);
+  const tiers = getPartnerTiers(partner);
   return (
     <span className={styles.tierBadges}>
       {(tiers.length ? tiers : (["unranked"] as const)).map((tier) => (

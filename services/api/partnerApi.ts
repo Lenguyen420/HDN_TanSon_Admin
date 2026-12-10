@@ -1,4 +1,5 @@
-import http from "./axiosConfig";
+import http from "./axiosConfig.ts";
+import { isApiError } from "./apiError.ts";
 export const partnerTierLabels = {
   main: "Chính",
   gold: "Vàng",
@@ -7,6 +8,10 @@ export const partnerTierLabels = {
 } as const;
 export type PartnerTier = keyof typeof partnerTierLabels;
 export type PartnerTierFilter = PartnerTier | "unranked";
+
+export function getPartnerTiers(partner: Pick<PartnerRecord, "tier" | "tiers">) {
+  return partner.tiers ?? (partner.tier ? [partner.tier] : []);
+}
 
 export interface Audit {
   action: string;
@@ -112,6 +117,44 @@ type PartnerListParams = {
   tier?: PartnerTierFilter;
 };
 const root = "/association/partners";
+
+async function listPartners(params: PartnerListParams, signal?: AbortSignal) {
+  const load = async (query: PartnerListParams) =>
+    (await http.get<List<Partner>>(root, { params: query, signal })).data;
+  const { tier, ...filters } = params;
+  try {
+    return await load(params);
+  } catch (error) {
+    if (
+      !tier ||
+      !isApiError(error) ||
+      error.statusCode !== 400 ||
+      !/Unrecognized key:\s*["']tier["']/.test(error.message)
+    ) {
+      throw error;
+    }
+  }
+
+  // Older backends return the stored tiers without supporting the tier query.
+  const first = await load({ ...filters, page: 1, limit: 100 });
+  const matches = (partner: Partner) => {
+    const tiers = getPartnerTiers(partner);
+    return tier === "unranked" ? tiers.length === 0 : tiers.includes(tier);
+  };
+  const rows = first.data.filter(matches);
+  const pageCount = Math.ceil(first.pagination.total / first.pagination.limit);
+  for (let page = 2; page <= pageCount; page++) {
+    const result = await load({ ...filters, page, limit: 100 });
+    rows.push(...result.data.filter(matches));
+  }
+  const start = (filters.page - 1) * filters.limit;
+  return {
+    ...first,
+    data: rows.slice(start, start + filters.limit),
+    pagination: { page: filters.page, limit: filters.limit, total: rows.length },
+  };
+}
+
 export const partnerApi = {
   references: async (
     resource: "members" | "events",
@@ -135,8 +178,7 @@ export const partnerApi = {
         { signal },
       )
     ).data.data,
-  list: async (params: PartnerListParams, signal?: AbortSignal) =>
-    (await http.get<List<Partner>>(root, { params, signal })).data,
+  list: listPartners,
   detail: async (
     id: string,
     page = 1,

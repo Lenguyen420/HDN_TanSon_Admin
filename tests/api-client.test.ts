@@ -9,6 +9,7 @@ import {
 import axiosInstance from "../services/api/axiosConfig.ts";
 import { authApi } from "../services/api/authApi.ts";
 import { memberApi } from "../services/api/memberApi.ts";
+import { partnerApi } from "../services/api/partnerApi.ts";
 import { registrationApi } from "../services/api/registrationApi.ts";
 import { ApiError } from "../services/api/apiError.ts";
 
@@ -41,6 +42,88 @@ function reject(
     result,
   );
 }
+
+test("partner tier filters fall back across pages when the backend rejects tier", async (t) => {
+  const originalAdapter = axiosInstance.defaults.adapter;
+  t.after(() => {
+    axiosInstance.defaults.adapter = originalAdapter;
+  });
+  const rows = [
+    { id: "legacy-bronze", tier: "bronze" },
+    ...Array.from({ length: 99 }, (_, i) => ({
+      id: `silver-${i}`,
+      tier: "silver",
+    })),
+    { id: "silver-bronze", tier: "silver", tiers: ["silver", "bronze"] },
+    { id: "unranked" },
+  ];
+  const summary = { totalPartners: rows.length };
+  const calls: object[] = [];
+  axiosInstance.defaults.adapter = async (config) => {
+    assert.equal(config.url, "/association/partners");
+    calls.push(config.params);
+    if (config.params.tier)
+      reject(config, 400, { message: [': Unrecognized key: "tier"'] });
+    const { page, limit } = config.params;
+    const start = (page - 1) * limit;
+    return response(config, {
+      data: rows.slice(start, start + limit),
+      pagination: { page, limit, total: rows.length },
+      summary,
+    });
+  };
+  const filters = {
+    search: "Tân Sơn",
+    sort: "name",
+    isPublished: "true",
+  } as const;
+  const result = await partnerApi.list({
+    ...filters,
+    tier: "bronze",
+    page: 2,
+    limit: 1,
+  });
+  assert.deepEqual(result.data.map((row) => row.id), ["silver-bronze"]);
+  assert.deepEqual(result.pagination, { page: 2, limit: 1, total: 2 });
+  assert.deepEqual(result.summary, summary);
+  assert.deepEqual(calls, [
+    { ...filters, tier: "bronze", page: 2, limit: 1 },
+    { ...filters, page: 1, limit: 100 },
+    { ...filters, page: 2, limit: 100 },
+  ]);
+  const unranked = await partnerApi.list({
+    ...filters,
+    tier: "unranked",
+    page: 1,
+    limit: 20,
+  });
+  assert.deepEqual(unranked.data.map((row) => row.id), ["unranked"]);
+});
+
+test("partner tier filters use the backend result and preserve unrelated validation errors", async (t) => {
+  const originalAdapter = axiosInstance.defaults.adapter;
+  t.after(() => {
+    axiosInstance.defaults.adapter = originalAdapter;
+  });
+  const params = { tier: "gold", page: 1, limit: 20, sort: "amount" } as const;
+  const calls: object[] = [];
+  const payload = {
+    data: [{ id: "gold" }],
+    pagination: { page: 1, limit: 20, total: 1 },
+  };
+  axiosInstance.defaults.adapter = async (config) => {
+    calls.push(config.params);
+    if (config.params.search)
+      reject(config, 400, { message: [': Unrecognized key: "search"'] });
+    return response(config, payload);
+  };
+  assert.deepEqual(await partnerApi.list(params), payload);
+  await assert.rejects(
+    partnerApi.list({ ...params, search: "abc" }),
+    /Unrecognized key: "search"/,
+  );
+  assert.deepEqual(calls, [params, { ...params, search: "abc" }]);
+});
 
 test("concurrent 401 requests share one refresh and retry with original payload", async () => {
   let release!: () => void;
