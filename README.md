@@ -96,6 +96,10 @@ Dừng dev server trước khi chạy các lệnh trên để giảm RAM và tr�
 
 Menu quản trị không tải trước toàn bộ trang liên kết. Các trang nội dung không polling API và không mở WebSocket hàng chờ.
 
+### Cập nhật production trên VPS Tân Sơn
+
+Chạy `sudo /usr/local/sbin/tanson-deploy` trên VPS. Lệnh cập nhật nhánh `main` của backend và admin, cài dependencies khi cần, build rồi khởi động lại từng dịch vụ và kiểm tra HTTP. Backend dùng PM2 và admin dùng systemd. Lần triển khai đầu sẽ cài lại dependencies cho cả hai repo.
+
 ## Thông báo toast
 
 Frontend dùng Sonner với `ToastProvider` tại `components/shared/notifications/ToastProvider.tsx`, được gắn một lần ở root layout. Gọi `notify.success(message)`, `notify.error(message)` hoặc `notify.info(message)` từ `lib/notify.ts`. Toast nằm góc trên bên phải, tự ẩn sau 4 giây (lỗi: 7 giây), có nút đóng và hỗ trợ màn hình nhỏ. Portal tự đi vào dialog đang mở để thông báo vẫn hiển thị và thao tác được phía trên modal native.
