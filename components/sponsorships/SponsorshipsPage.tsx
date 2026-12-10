@@ -11,13 +11,29 @@ import AppShell from "@/components/layout/AppShell";
 import { imageUrl } from "@/services/image-url";
 import {
   partnerApi as api,
+  partnerTierLabels,
   money,
   type Partner,
+  type PartnerTierFilter,
   type Contribution,
   type Summary,
 } from "@/services/api/partnerApi";
 import PartnerEditor from "./PartnerEditor";
 import styles from "./partners.module.css";
+
+function TierBadges({ partner }: { partner: Partner }) {
+  const tiers = partner.tiers ?? (partner.tier ? [partner.tier] : []);
+  return (
+    <span className={styles.tierBadges}>
+      {(tiers.length ? tiers : (["unranked"] as const)).map((tier) => (
+        <span key={tier} className={styles.tier} data-tier={tier}>
+          {tier === "unranked" ? "Chưa phân hạng" : partnerTierLabels[tier]}
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function SponsorshipsWorkspace({
   partnerParam,
   contributionParam,
@@ -26,17 +42,19 @@ function SponsorshipsWorkspace({
   contributionParam: string | null;
 }) {
   const [search, setSearch] = useState(""),
-    [status, setStatus] = useState(""),
-    [sort, setSort] = useState("amount"),
+    [status, setStatus] = useState<"" | "true" | "false">(""),
+    [tier, setTier] = useState<"" | PartnerTierFilter>(""),
+    [sort, setSort] = useState<"amount" | "updated" | "name">("amount"),
     [page, setPage] = useState(1),
     [total, setTotal] = useState(0);
   const [rows, setRows] = useState<Partner[]>([]),
-    [selected, setSelected] = useState<Partner>(),
+    [loadedPartner, setSelected] = useState<Partner>(),
     [selectedId, setSelectedId] = useState<string | undefined>(
       partnerParam || undefined,
     ),
     [historyPage, setHistoryPage] = useState(1),
     [historyTotal, setHistoryTotal] = useState(0);
+  const selected = loadedPartner?.id === selectedId ? loadedPartner : undefined;
   const [summary, setSummary] = useState<Summary>(),
     [from, setFrom] = useState(""),
     [to, setTo] = useState("");
@@ -57,18 +75,21 @@ function SponsorshipsWorkspace({
     const timer = setTimeout(() => {
       setLoading(true);
       setError("");
-      const params: Record<string, string | number> = {
-        search,
-        page,
-        limit: 20,
-        sort,
-      };
-      if (status) params.isPublished = status;
       const dates: Record<string, string> = {};
       if (from) dates.from = from;
       if (to) dates.to = to;
       void Promise.all([
-        api.list(params, c.signal),
+        api.list(
+          {
+            search,
+            page,
+            limit: 20,
+            sort,
+            isPublished: status || undefined,
+            tier: tier || undefined,
+          },
+          c.signal,
+        ),
         api.statistics(dates, c.signal),
         selectedId
           ? api.detail(
@@ -117,6 +138,7 @@ function SponsorshipsWorkspace({
   }, [
     search,
     status,
+    tier,
     sort,
     page,
     from,
@@ -165,7 +187,7 @@ function SponsorshipsWorkspace({
           </div>
           <button
             className="button button-primary"
-            disabled={busy}
+            disabled={busy || Boolean(selectedId && !selected)}
             onClick={() =>
               setEditor({
                 mode: selected ? "contribution" : "partner",
@@ -173,7 +195,7 @@ function SponsorshipsWorkspace({
               })
             }
           >
-            + {selected ? "Thêm khoản đóng góp" : "Thêm đơn vị"}
+            + {selectedId ? "Thêm khoản đóng góp" : "Thêm đơn vị"}
           </button>
         </div>
         <div className={styles.stats}>
@@ -282,9 +304,12 @@ function SponsorshipsWorkspace({
               </button>
               <div className={styles.heading}>
                 <div>
-                  <h2>{selected.name}</h2>
+                  <div className={styles.detailName}>
+                    <h2>{selected.name}</h2>
+                    <TierBadges partner={selected} />
+                  </div>
                   <p>
-                    {selected.industry} ·{" "}
+                    {selected.industry && `${selected.industry} · `}
                     {selected.isPublished ? "Công khai" : "Đang ẩn"}
                   </p>
                   <p>{selected.description}</p>
@@ -499,10 +524,26 @@ function SponsorshipsWorkspace({
                 }}
               />
               <select
+                aria-label="Hạng đồng hành"
+                value={tier}
+                onChange={(e) => {
+                  setTier(e.target.value as typeof tier);
+                  setPage(1);
+                }}
+              >
+                <option value="">Tất cả hạng</option>
+                {Object.entries(partnerTierLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+                <option value="unranked">Chưa phân hạng</option>
+              </select>
+              <select
                 aria-label="Trạng thái"
                 value={status}
                 onChange={(e) => {
-                  setStatus(e.target.value);
+                  setStatus(e.target.value as typeof status);
                   setPage(1);
                 }}
               >
@@ -514,7 +555,7 @@ function SponsorshipsWorkspace({
                 aria-label="Sắp xếp"
                 value={sort}
                 onChange={(e) => {
-                  setSort(e.target.value);
+                  setSort(e.target.value as typeof sort);
                   setPage(1);
                 }}
               >
@@ -528,6 +569,7 @@ function SponsorshipsWorkspace({
                 <thead>
                   <tr>
                     <th>Đơn vị</th>
+                    <th>Hạng</th>
                     <th>Tiền lũy kế công khai</th>
                     <th>Lượt</th>
                     <th>Trạng thái</th>
@@ -558,6 +600,9 @@ function SponsorshipsWorkspace({
                             {row.name}
                           </button>
                         </div>
+                      </td>
+                      <td>
+                        <TierBadges partner={row} />
                       </td>
                       <td>{money(row.totalAmount)}</td>
                       <td>{row.contributionCount}</td>
@@ -653,6 +698,7 @@ function SponsorshipsWorkspace({
           <PartnerEditor
             key={editor.contribution?.id || editor.partner?.id || "new"}
             {...editor}
+            initialTier={tier && tier !== "unranked" ? tier : undefined}
             onClose={() => setEditor(undefined)}
             onSaved={refresh}
           />

@@ -121,6 +121,64 @@
   object-fit: contain;
   border-radius: 8px;
 }
+.detailName {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 16px 0 8px;
+}
+.detailName h2 {
+  margin: 0;
+}
+.tier {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.tierBadges,
+.tierOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tierOptions {
+  padding: 0;
+  border: 0;
+}
+.tierOptions legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.tierOptions label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+.tier[data-tier="main"] {
+  background: #dcfce7;
+  color: #166534;
+}
+.tier[data-tier="gold"] {
+  background: #fef3c7;
+  color: #92400e;
+}
+.tier[data-tier="silver"] {
+  background: #e2e8f0;
+  color: #334155;
+}
+.tier[data-tier="bronze"] {
+  background: #ffedd5;
+  color: #9a3412;
+}
 .link {
   border: 0;
   background: none;

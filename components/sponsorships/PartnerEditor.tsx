@@ -5,6 +5,8 @@ import ImagePicker, {
 } from "@/components/shared/association/ImagePicker";
 import {
   partnerApi as api,
+  partnerTierLabels,
+  type PartnerTier,
   type Partner,
   type Contribution,
   type PartnerPayload,
@@ -16,12 +18,14 @@ export default function PartnerEditor({
   partner,
   contribution,
   mode,
+  initialTier,
   onClose,
   onSaved,
 }: {
   partner?: Partner;
   contribution?: Contribution;
   mode: "partner" | "contribution";
+  initialTier?: PartnerTier;
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -54,6 +58,7 @@ export default function PartnerEditor({
       if (mode === "partner") {
         const payload: PartnerPayload = {
           name: text("name"),
+          tiers: form.getAll("tiers") as PartnerTier[],
           logo: await readSelectedImage(form, "logo"),
           industry: text("industry"),
           description: text("description"),
@@ -155,6 +160,25 @@ export default function PartnerEditor({
                     defaultValue={partner?.name}
                   />
                 </label>
+                <fieldset className={styles.tierOptions}>
+                  <legend>Hạng đồng hành (chọn nhiều hạng)</legend>
+                  {Object.entries(partnerTierLabels).map(([value, label]) => (
+                    <label key={value}>
+                      <input
+                        type="checkbox"
+                        name="tiers"
+                        value={value}
+                        defaultChecked={
+                          partner
+                            ? (partner.tiers?.includes(value as PartnerTier) ??
+                              partner.tier === value)
+                            : initialTier === value
+                        }
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
                 <div className="form-field">
                   <span>Logo</span>
                   <ImagePicker name="logo" value={partner?.logo || ""} />

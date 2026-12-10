@@ -1,4 +1,13 @@
 import http from "./axiosConfig";
+export const partnerTierLabels = {
+  main: "Chính",
+  gold: "Vàng",
+  silver: "Bạc",
+  bronze: "Đồng",
+} as const;
+export type PartnerTier = keyof typeof partnerTierLabels;
+export type PartnerTierFilter = PartnerTier | "unranked";
+
 export interface Audit {
   action: string;
   actorId: string;
@@ -25,9 +34,11 @@ export interface Contribution {
   notification?: { status: string; sentAt?: string; error?: string };
   audit?: Audit[];
 }
-export interface Partner {
+interface PartnerRecord {
   id: string;
   name: string;
+  tier: PartnerTier | null;
+  tiers?: PartnerTier[];
   logo: string;
   industry: string;
   description: string;
@@ -35,16 +46,19 @@ export interface Partner {
   website: string;
   memberId: string | null;
   isPublished: boolean;
+  notification?: { status: string; sentAt?: string };
+  audit?: Audit[];
+}
+export interface Partner extends PartnerRecord {
   totalAmount: number;
   contributionCount: number;
   contributions?: Contribution[];
   selectedContribution?: Contribution | null;
-  notification?: { status: string; sentAt?: string };
-  audit?: Audit[];
 }
 export type PartnerPayload = Pick<
-  Partner,
+  PartnerRecord,
   | "name"
+  | "tiers"
   | "logo"
   | "industry"
   | "description"
@@ -89,6 +103,14 @@ export interface PartnerReference {
   company?: string;
   title?: string;
 }
+type PartnerListParams = {
+  search?: string;
+  page: number;
+  limit: number;
+  sort: "amount" | "updated" | "name";
+  isPublished?: "true" | "false";
+  tier?: PartnerTierFilter;
+};
 const root = "/association/partners";
 export const partnerApi = {
   references: async (
@@ -113,7 +135,7 @@ export const partnerApi = {
         { signal },
       )
     ).data.data,
-  list: async (params: Record<string, string | number>, signal?: AbortSignal) =>
+  list: async (params: PartnerListParams, signal?: AbortSignal) =>
     (await http.get<List<Partner>>(root, { params, signal })).data,
   detail: async (
     id: string,
@@ -138,9 +160,9 @@ export const partnerApi = {
       })
     ).data.data,
   create: async (data: PartnerPayload, requestId: string) =>
-    (await http.post(root, { ...data, requestId })).data,
+    (await http.post<{ data: PartnerRecord }>(root, { ...data, requestId })).data,
   update: async (id: string, data: Partial<PartnerPayload>) =>
-    (await http.patch(root + "/" + id, data)).data,
+    (await http.patch<{ data: PartnerRecord }>(root + "/" + id, data)).data,
   remove: async (id: string) => (await http.delete(root + "/" + id)).data,
   createContribution: async (
     id: string,
