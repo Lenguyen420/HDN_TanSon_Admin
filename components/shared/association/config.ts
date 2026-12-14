@@ -96,6 +96,7 @@ const memberFields: Field[] = [
   },
   { key: "jobTitle", label: "Chức vụ tại doanh nghiệp" },
   { key: "phone", label: "Số điện thoại", type: "tel" },
+  { key: "zaloUserId", label: "ID Zalo của hội viên" },
   { key: "email", label: "Email", type: "email" },
   { key: "birthDate", label: "Ngày sinh", type: "date" },
   { key: "joinedAt", label: "Ngày gia nhập", type: "date", required: true },

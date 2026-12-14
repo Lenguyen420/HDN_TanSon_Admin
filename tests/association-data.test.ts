@@ -111,6 +111,21 @@ test("member portrait URLs are preserved in admin create/update payloads and can
   assert.deepEqual(sent, ["https://example.com/photo.jpg", ""]);
 });
 
+test("member saves carry a changed Zalo ID as text and allow unlinking", async () => {
+  const sent: Record<string, unknown>[] = [];
+  axios.defaults.adapter = async (config) => {
+    const body = JSON.parse(config.data);
+    sent.push(body);
+    return { config, data: { data: body }, status: 200, statusText: "OK", headers: {} };
+  };
+  const member = { id: "zalo-linked-member", name: "Hội viên" };
+  const zaloUserId = "3681046936240438345";
+  await saveRecord("members", { ...member, zaloUserId });
+  await saveRecord("members", { ...member, zaloUserId: "" });
+  await saveRecord("members", member);
+  assert.deepEqual(sent.map((body) => body.zaloUserId), [zaloUserId, "", undefined]);
+});
+
 test("company founding date is retained in registration and member saves", async () => {
   const sent: string[] = [];
   axios.defaults.adapter = async (config) => {

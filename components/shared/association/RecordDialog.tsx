@@ -95,6 +95,14 @@ export default function RecordDialog({
           throw new Error(
             `Vui lòng nhập ${field.label.toLocaleLowerCase("vi")}.`,
           );
+        if (field.key === "zaloUserId") {
+          if (text && !/^\d{1,100}$/.test(text))
+            throw new Error("ID Zalo chỉ gồm chữ số.");
+          if (text === String(record?.zaloUserId ?? "")) {
+            delete next.zaloUserId;
+            continue;
+          }
+        }
         let value: RecordValue =
           field.type === "checkbox"
             ? form.has(field.key)

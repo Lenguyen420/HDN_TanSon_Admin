@@ -29,6 +29,7 @@ const memberKeys = [
   "companyFoundedAt",
   "jobTitle",
   "phone",
+  "zaloUserId",
   "email",
   "birthDate",
   "joinedAt",
